@@ -955,31 +955,9 @@ const P = () => {
     return p;
   },
   flow = () => P().steps.filter((s) => s.t !== "nota");
-function legendSeq(step) {
-  const steps = P().steps,
-    index = steps.indexOf(step);
-  if (
-    index < 0 ||
-    ["term", "conn", "nota"].includes(step.t) ||
-    !fl(step.txt)
-  )
-    return "";
-  return String(
-    steps
-      .slice(0, index + 1)
-      .filter(
-        (s) =>
-          !["term", "conn", "nota"].includes(s.t) && Boolean(fl(s.txt)),
-      ).length,
-  );
-}
 function legendField(i) {
-  return `<label style="font-weight:400">Legenda (número automático)<input data-leg-step="${i}" value="${esc(legendSeq(P().steps[i]))}" placeholder="Preencha a descrição da etapa" readonly></label>`;
-}
-function syncLegendFields() {
-  document.querySelectorAll("[data-leg-step]").forEach((input) => {
-    input.value = legendSeq(P().steps[Number(input.dataset.legStep)]);
-  });
+  const s = P().steps[i];
+  return `<div class="rw" data-leg-step="${i}" style="align-items:flex-start;flex-wrap:wrap"><label style="font-weight:400;flex:0 0 120px">Número da legenda (manual)<input value="${esc(s.leg || "")}" placeholder="Ex.: 1" oninput="setE(${i},'leg',this.value)"></label><label style="font-weight:400;flex:1">Texto da legenda (manual)<textarea rows="2" placeholder="Digite a legenda desta etapa" oninput="setE(${i},'legTxt',this.value)">${esc(s.legTxt || "")}</textarea></label></div>`;
 }
 function setMod(m) {
   if (!["painel", "mapa", "aprov", "areas", "consultor", "docs"].includes(m))
@@ -1186,7 +1164,7 @@ function verBox() {
 function notasBox() {
   const i = P().info,
     n = (i.notas = i.notas || []);
-  return `<div class="bx"><h4>Legendas numeradas (opcional)</h4><p class="h">As etapas preenchidas recebem um número automaticamente, conforme a ordem. Cadastre abaixo os detalhes das legendas na mesma sequência; cada item é numerado automaticamente.</p><label style="font-weight:400">Siglas (uma por linha, ex.: AMO - Atendimento Médico Ocupacional)<textarea rows="3" oninput="setI('siglas',this.value)">${esc(i.siglas || "")}</textarea></label>${n.map((x, j) => `<div class="rw" style="align-items:flex-start"><b>(${j + 1})</b><div style="flex:1;display:flex;flex-direction:column;gap:3px"><input value="${esc(x.t)}" placeholder="Título da nota" oninput="setN(${j},'t',this.value)"><textarea rows="3" placeholder="Itens (um por linha)" oninput="setN(${j},'x',this.value)">${esc(x.x)}</textarea></div><button class="x" onclick="delN(${j})">✕</button></div>`).join("")}<button class="l" onclick="addN()">+ adicionar legenda</button></div>`;
+  return `<div class="bx"><h4>Legendas gerais e siglas (opcional)</h4><p class="h">Digite o número e o texto de cada legenda diretamente na etapa correspondente. Use esta área para siglas ou notas gerais do fluxograma.</p><label style="font-weight:400">Siglas (uma por linha, ex.: AMO - Atendimento Médico Ocupacional)<textarea rows="3" oninput="setI('siglas',this.value)">${esc(i.siglas || "")}</textarea></label>${n.map((x, j) => `<div class="rw" style="align-items:flex-start"><b>(${j + 1})</b><div style="flex:1;display:flex;flex-direction:column;gap:3px"><input value="${esc(x.t)}" placeholder="Título da nota" oninput="setN(${j},'t',this.value)"><textarea rows="3" placeholder="Itens (um por linha)" oninput="setN(${j},'x',this.value)">${esc(x.x)}</textarea></div><button class="x" onclick="delN(${j})">✕</button></div>`).join("")}<button class="l" onclick="addN()">+ adicionar nota geral</button></div>`;
 }
 function setN(j, k, v) {
   P().info.notas[j][k] = v;
@@ -1225,6 +1203,20 @@ function notesLines(W) {
       .filter(Boolean);
   if (sg.length)
     wrapT("Legenda: " + sg.join(" | "), c).forEach((t) => o.push({ t, b: 1 }));
+  P().steps.forEach((s) => {
+    const lines = String(s.legTxt || "")
+      .split("\n")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (!lines.length) return;
+    o.push({
+      t: `${fl(s.leg) ? "(" + fl(s.leg) + ") " : ""}${fl(s.txt) || "Legenda da etapa"}`,
+      b: 1,
+    });
+    lines.forEach((line) =>
+      wrapT("• " + line, c).forEach((text) => o.push({ t: text })),
+    );
+  });
   (i.notas || []).forEach((x, j) => {
     const t = fl(x.t),
       b = String(x.x || "")
@@ -1312,7 +1304,6 @@ function impOk() {
 }
 function setE(i, k, v) {
   P().steps[i][k] = v;
-  if (k === "txt") syncLegendFields();
   upd();
   if (k === "t") pane();
 }
@@ -1542,7 +1533,7 @@ function pane() {
       : "");
   $("pn").querySelectorAll("[data-leg-step]").forEach((input) => {
     const description = input.closest(".et").querySelector(".tx");
-    if (description) description.insertAdjacentElement("afterend", input.parentElement);
+    if (description) description.insertAdjacentElement("afterend", input);
   });
 }
 const sheet = () => {
@@ -1930,10 +1921,9 @@ const NMIN = {
 function nfit(s) {
   const d = s.t;
   if (d === "conn") return { w: 30, h: 30, L: [fl(s.txt).slice(0, 2) || "•"] };
-  const leg = legendSeq(s) || fl(s.leg);
   let L = wrap(
     (fl(s.txt) || "(sem descrição)") +
-      (leg ? " (" + leg + ")" : ""),
+      (fl(s.leg) ? " (" + fl(s.leg) + ")" : ""),
     NCH[d] || 26,
   );
   if (L.length > 6) {
@@ -5010,10 +5000,9 @@ const STD = {
 nfit = function (s) {
   const d = s.t;
   if (d === "conn") return { w: 30, h: 30, L: [fl(s.txt).slice(0, 2) || "•"] };
-  const leg = legendSeq(s) || fl(s.leg);
   let t =
     (fl(s.txt) || "(sem descrição)") +
-    (leg ? " (" + leg + ")" : "");
+    (fl(s.leg) ? " (" + fl(s.leg) + ")" : "");
   if (t.length > 50) t = t.slice(0, 49) + "…";
   const z = STD[d] || [170, 50],
     c = Math.max(10, Math.floor((z[0] - (PD[d] || 30)) / CWD));
