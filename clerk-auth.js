@@ -24,7 +24,13 @@
       userButtonMounted = false;
     }
     if (!signInMounted) {
-      Clerk.mountSignIn(signInNode);
+      const appUrl = new URL("./", window.location.href).href;
+      Clerk.mountSignIn(signInNode, {
+        fallbackRedirectUrl: appUrl,
+        forceRedirectUrl: appUrl,
+        signUpFallbackRedirectUrl: appUrl,
+        signUpForceRedirectUrl: appUrl,
+      });
       signInMounted = true;
     }
   }
