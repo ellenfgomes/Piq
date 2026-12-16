@@ -7158,7 +7158,7 @@ function pqRender() {
 function pqPop() {
   S.cPop = 1;
   $("md2").innerHTML =
-    `<div class="mc" style="max-width:760px;width:96%;height:82vh;display:flex;flex-direction:column;padding:0"><div class="rw" style="padding:8px 14px;border-bottom:1px solid var(--c3)"><b style="flex:1;color:var(--az)">✨ Consultor</b><button class="l" onclick="pqNew()">+ Nova</button><button class="l" onclick="closeM2();setMod('consultor')">Abrir em aba</button><button class="x" onclick="closeM2()">✕</button></div><div id="pqPop" style="flex:1;display:flex;flex-direction:column;min-height:0">${pqChat(1)}</div></div>`;
+    `<div class="mc" style="max-width:760px;width:96%;height:82vh;display:flex;flex-direction:column;padding:0"><div class="rw" style="flex:0 0 auto;padding:8px 14px;border-bottom:1px solid var(--c3)"><b style="flex:1;color:var(--az)">✨ Consultor</b><button class="l" onclick="pqNew()">+ Nova</button><button class="l" onclick="closeM2();setMod('consultor')">Abrir em aba</button><button class="x" onclick="closeM2()">✕</button></div><div id="pqPop" style="flex:1;display:flex;flex-direction:column;min-height:0">${pqChat(1)}</div></div>`;
   $("md2").style.display = "flex";
   pqRender();
 }
