@@ -19,10 +19,12 @@
   }
 
   if (hostedButton) {
-    hostedButton.hidden = false;
+    hostedButton.hidden = true;
     hostedButton.onclick = () => {
       if (window.Clerk?.redirectToSignIn)
-        window.Clerk.redirectToSignIn({ redirectUrl: APP_URL });
+        window.Clerk.redirectToSignIn({
+          redirectUrl: APP_URL,
+        });
       else showError("O Clerk não foi carregado. Atualize a página.");
     };
   }
@@ -36,13 +38,6 @@
 
     try {
       await window.Clerk.load();
-      window.Clerk.addListener((resources) => {
-        if (resources.user) window.location.replace(APP_URL);
-      });
-      if (window.Clerk.user) {
-        window.location.replace(APP_URL);
-        return;
-      }
 
       if (typeof window.Clerk.mountSignIn === "function") {
         host.innerHTML = "";
