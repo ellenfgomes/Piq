@@ -211,10 +211,6 @@ const T = [
   ["arm", "Armazenamento"],
   ["sis", "Sistema / Aplicação"],
   ["sub", "Subprocesso"],
-  ["prep", "Preparação"],
-  ["man", "Operação manual"],
-  ["atr", "Atraso / Espera"],
-  ["par", "Processamento paralelo"],
   ["nota", "Anotação"],
 ];
 const SP = [
@@ -932,6 +928,21 @@ function renderDocs() {
 
 const P = () => {
     const p = S.procs[S.cur];
+    p.steps = p.steps || [];
+    p.steps.forEach((step) => {
+      if (["prep", "man", "atr", "par"].includes(step.t)) step.t = "proc";
+      if (!T.some(([type]) => type === step.t)) step.t = "proc";
+      step.attached = Array.isArray(step.attached) ? step.attached : [];
+      step.attached.forEach((item) => {
+        if (!item.id) item.id = uid();
+      });
+      step.attached = step.attached.filter(
+        (item) => !(
+          item.t === "conn" &&
+          ["vc", "v.c.", "v c"].includes(String(item.txt || "").trim().toLowerCase())
+        ),
+      );
+    });
     p.fmea = p.fmea || [];
     p.kpi = p.kpi || [];
     p.hist = p.hist || [];
@@ -955,9 +966,59 @@ const P = () => {
     return p;
   },
   flow = () => P().steps.filter((s) => s.t !== "nota");
+const FLOW_MAIN_TYPES = ["term", "proc", "dec", "io", "sub", "nota"];
+const FLOW_ATTACHED_TYPES = ["conn", "doc", "docs", "db", "arm", "sis", "sub", "nota"];
+function flowTypeOptions(selected) {
+  const option = ([type, name]) =>
+    `<option value="${type}"${type === selected ? " selected" : ""}>${esc(name)}</option>`;
+  const main = T.filter(([type]) => FLOW_MAIN_TYPES.includes(type));
+  return main.map(option).join("");
+}
+function openSubElementMenu(i) {
+  if (typeof ro === "function" && ro()) return msg("Somente leitura nesta fase.");
+  addAttachedElement(i, "conn");
+}
+function attachedTypeOptions(selected) {
+  return T.filter(([type]) => FLOW_ATTACHED_TYPES.includes(type))
+    .map(([type, name]) => `<option value="${type}"${type === selected ? " selected" : ""}>${esc(name)}</option>`)
+    .join("");
+}
+function addAttachedElement(i, type) {
+  if (!FLOW_ATTACHED_TYPES.includes(type)) return;
+  const step = P().steps[i];
+  step.attached = Array.isArray(step.attached) ? step.attached : [];
+  step.attached.push({ id: uid(), t: type, txt: type === "conn" ? "A" : "" });
+  upd();
+  pane();
+  rt();
+  msg("Subetapa adicionada à etapa. Escolha o tipo e preencha o texto.");
+}
+function setAttached(i, j, k, v) {
+  const step = P().steps[i];
+  if (!step || !Array.isArray(step.attached) || !step.attached[j]) return;
+  step.attached[j][k] = v;
+  upd();
+}
+function removeAttachedElement(i, j) {
+  const step = P().steps[i];
+  if (!step || !Array.isArray(step.attached)) return;
+  step.attached.splice(j, 1);
+  upd();
+  pane();
+  rt();
+}
 function legendField(i) {
-  const s = P().steps[i];
-  return `<div class="rw" data-leg-step="${i}" style="align-items:flex-start;flex-wrap:wrap"><label style="font-weight:400;flex:0 0 120px">Número da legenda (manual)<input value="${esc(s.leg || "")}" placeholder="Ex.: 1" oninput="setE(${i},'leg',this.value)"></label><label style="font-weight:400;flex:1">Texto da legenda (manual)<textarea rows="2" placeholder="Digite a legenda desta etapa" oninput="setE(${i},'legTxt',this.value)">${esc(s.legTxt || "")}</textarea></label></div>`;
+  return "";
+}
+function flowValueFields(i, s) {
+  const field = (key, label) =>
+    `<label style="font-weight:400">${label}<input type="number" min="0" step="0.1" inputmode="decimal" value="${esc(s[key] || "")}" onchange="setE(${i},'${key}',this.value)" placeholder="0"></label>`;
+  if (["conn", "nota"].includes(s.t)) return "";
+  if (s.t === "term" && !s.vsmInclude)
+    return `<div class="bx piq-flow-value-fields"><label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" onchange="setE(${i},'vsmInclude',this.checked)">Incluir esta etapa no Fluxo de Valor</label></div>`;
+  if (s.t === "term" && s.vsmInclude)
+    return `<div class="bx piq-flow-value-fields"><h4>Fluxo de Valor</h4><label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" checked onchange="setE(${i},'vsmInclude',this.checked)">Incluir esta etapa no Fluxo de Valor</label><div class="piq-flow-value-grid">${field("tp", "TP (min)")}${field("te", "TE (min)")}${field("rw", "% Retrabalho")}</div></div>`;
+  return `<div class="bx piq-flow-value-fields"><h4>Fluxo de Valor</h4><div class="piq-flow-value-grid">${field("tp", "TP (min)")}${field("te", "TE (min)")}${field("rw", "% Retrabalho")}</div></div>`;
 }
 function setMod(m) {
   if (!["painel", "mapa", "aprov", "areas", "consultor", "docs"].includes(m))
@@ -1214,7 +1275,9 @@ function notesLines(W) {
       b: 1,
     });
     lines.forEach((line) =>
-      wrapT("• " + line, c).forEach((text) => o.push({ t: text })),
+      wrapT((s.t === "sis" ? "🖥️ " : "• ") + line, c).forEach((text) =>
+        o.push({ t: text }),
+      ),
     );
   });
   (i.notas || []).forEach((x, j) => {
@@ -1285,6 +1348,24 @@ function impOk() {
     sist: st(x.sist),
     docRef: st(x.docRef),
     leg: st(x.leg),
+    tp: st(x.tp),
+    te: st(x.te),
+    rw: st(x.rw),
+    vsmInclude: x.vsmInclude === true,
+    attached: Array.isArray(x.attached)
+      ? x.attached
+          .filter((a) => FLOW_ATTACHED_TYPES.includes(a.t))
+          .filter(
+            (a) =>
+              !(
+                a.t === "conn" &&
+                ["vc", "v.c.", "v c"].includes(
+                  String(a.txt || "").trim().toLowerCase(),
+                )
+              ),
+          )
+          .map((a) => ({ id: st(a.id) || uid(), t: a.t, txt: st(a.txt).slice(0, 80) }))
+      : [],
   }));
   if (j.siglas)
     p.info.siglas = Array.isArray(j.siglas)
@@ -1303,9 +1384,11 @@ function impOk() {
   msg("Fluxograma importado: " + p.steps.length + " etapas.");
 }
 function setE(i, k, v) {
+  if (k === "legTxt" && P().steps[i].t === "sis")
+    v = String(v).slice(0, 30);
   P().steps[i][k] = v;
   upd();
-  if (k === "t") pane();
+  if (k === "t" || k === "vsmInclude") pane();
 }
 function addE() {
   const a = P().steps,
@@ -1316,6 +1399,16 @@ function addE() {
   S.sel = n.id;
   upd();
   pane();
+}
+function addEAfter(i) {
+  const a = P().steps,
+    n = st0("proc", "");
+  a.splice(i + 1, 0, n);
+  S.sel = n.id;
+  upd();
+  pane();
+  rt();
+  setTimeout(() => $("r_" + n.id)?.scrollIntoView({ block: "center" }), 0);
 }
 function delE(i) {
   P().steps.splice(i, 1);
@@ -1477,7 +1570,7 @@ function pane() {
       a
         .map(
           (s, i) =>
-            `<div class="et${S.sel === s.id ? " hl" : ""}" id="r_${s.id}"><div class="rw"><b>${i + 1}</b><select onchange="setE(${i},'t',this.value)">${T.map(([t, n]) => `<option value="${t}"${t === s.t ? " selected" : ""}>${n}</option>`).join("")}</select><button class="x" onclick="mv(${i},-1)" title="Subir">↑</button><button class="x" onclick="mv(${i},1)" title="Descer">↓</button><button class="x" onclick="delE(${i})" title="Excluir">✕</button></div>${inp(s.txt, `setE(${i},'txt',this.value)`, s.t === "conn" ? "Letra ou número (ex.: A)" : "Descrição da etapa", "tx")}${nn(s.t) ? "" : laneIn(i, s.resp)}${nn(s.t) ? "" : `${spBlock(i, s)}`}${
+            `<div class="et${S.sel === s.id ? " hl" : ""}" id="r_${s.id}"><div class="rw"><b>${i + 1}</b><select onchange="setE(${i},'t',this.value)">${flowTypeOptions(s.t)}</select><button class="l" onclick="openSubElementMenu(${i})" title="Adicionar subetapa ou elemento acoplado">+ Adicionar Subetapa</button><button class="x" onclick="mv(${i},-1)" title="Subir">↑</button><button class="x" onclick="mv(${i},1)" title="Descer">↓</button><button class="x" onclick="delE(${i})" title="Excluir">✕</button></div>${s.attached && s.attached.length ? s.attached.map((a,j)=>`<div class="rw" style="align-items:flex-end;border:1px solid var(--c3);border-radius:8px;padding:8px"><label style="flex:1">Tipo da subetapa<select onchange="setAttached(${i},${j},'t',this.value);pane()">${attachedTypeOptions(a.t)}</select></label><label style="flex:2">Texto da subetapa<input value="${esc(a.txt || "")}" maxlength="${a.t === "sis" ? 30 : 80}" oninput="setAttached(${i},${j},'txt',this.value)"></label><button type="button" class="x" onclick="removeAttachedElement(${i},${j})" title="Remover subetapa">×</button></div>`).join("") : ""}${inp(s.txt, `setE(${i},'txt',this.value)`, s.t === "conn" ? "Letra ou número (ex.: A)" : "Descrição da etapa", "tx")}<button type="button" class="l" onclick="addEAfter(${i})">+ Adicionar Etapa</button>${nn(s.t) ? "" : laneIn(i, s.resp)}${flowValueFields(i, s)}${nn(s.t) ? "" : `${spBlock(i, s)}`}${
               nn(s.t)
                 ? ""
                 : `<div class="rw" style="flex-wrap:wrap">${[
@@ -1861,6 +1954,8 @@ function shp(t, x, y, w, h) {
       return `<rect x="${x + 8}" y="${y - 8}" width="${w}" height="${h - 14}"/><path d="M${x} ${y}H${r}V${b - 14}L${r - 16} ${b}H${x}Z"/><path d="M${r - 16} ${b}V${b - 14}H${r}"/>`;
     case "db":
       return `<path d="M${x} ${y + 9}V${b - 9}A${w / 2} 9 0 0 0 ${r} ${b - 9}V${y + 9}"/><ellipse cx="${c}" cy="${y + 9}" rx="${w / 2}" ry="9"/>`;
+    case "arm":
+      return `<rect x="${x}" y="${y + 4}" width="${w}" height="${h - 4}" rx="2"/><path d="M${x} ${y + 4}H${r}" fill="none" stroke="#0077C8"/><path d="M${x + w * 0.18} ${y + 4}V${y}M${r - w * 0.18} ${y + 4}V${y}" fill="none" stroke="#0077C8"/><path d="M${c} ${y + 12}V${b - 8}" fill="none" stroke="#0077C8"/>`;
     case "sis":
       if (h < 28)
         return `<rect x="${x}" y="${y + 1}" width="${w}" height="${h - 2}" rx="4"/><path d="M${x + 5} ${m}H${r - 5}"/>`;
@@ -1869,7 +1964,7 @@ function shp(t, x, y, w, h) {
         ` rx="8"/><rect x="${x + 8}" y="${y + 8}" width="${w - 16}" height="${h - 24}" fill="none" stroke="#0077C8"/><path d="M${c} ${b - 8}V${b - 2}M${c - 22} ${b - 2}H${c + 22}"/>`
       );
     case "sub":
-      return R + `/><path d="M${x + 12} ${y}V${b}M${r - 12} ${y}V${b}"/>`;
+      return `<path d="M${x} ${y + 9}V${b - 9}A${w / 2} 9 0 0 0 ${r} ${b - 9}V${y + 9}"/><ellipse cx="${c}" cy="${y + 9}" rx="${w / 2}" ry="9"/>`;
     case "prep":
       return `<polygon points="${x + 18},${y} ${r - 18},${y} ${r},${m} ${r - 18},${b} ${x + 18},${b} ${x},${m}"/>`;
     case "atr":
@@ -2338,7 +2433,7 @@ function editNode(id) {
     nn = ["term", "conn", "nota"].includes(s.t),
     ro_ = ro();
   $("md2").innerHTML =
-    `<div class="mc" style="max-width:580px"><div class="rw"><b style="flex:1;color:var(--az)">Etapa ${i + 1} — ajuste rápido</b><button class="b" onclick="closeM2()">Concluir</button></div>${ro_ ? '<p class="h"><b>Somente leitura</b> para o seu perfil nesta fase.</p>' : ""}<fieldset class="fs"${ro_ ? " disabled" : ""}><label>Tipo de símbolo<select onchange="setE(${i},'t',this.value);pane();editNode('${id}')">${T.map(([t, n]) => `<option value="${t}"${t === s.t ? " selected" : ""}>${n}</option>`).join("")}</select></label>${s.t === "conn" ? connInfo(s) : ""}<label>${s.t === "conn" ? "Letra ou número" : "Descrição"}<textarea rows="3" oninput="setE(${i},'txt',this.value)">${esc(s.txt)}</textarea></label>${
+    `<div class="mc" style="max-width:580px"><div class="rw"><b style="flex:1;color:var(--az)">Etapa ${i + 1} — ajuste rápido</b><button class="b" onclick="closeM2()">Concluir</button></div>${ro_ ? '<p class="h"><b>Somente leitura</b> para o seu perfil nesta fase.</p>' : ""}<fieldset class="fs"${ro_ ? " disabled" : ""}><label>Tipo de símbolo<select onchange="setE(${i},'t',this.value);pane();editNode('${id}')">${flowTypeOptions(s.t)}</select></label>${s.t === "conn" ? connInfo(s) : ""}<label>${s.t === "conn" ? "Letra ou número" : "Descrição"}<textarea rows="3" oninput="setE(${i},'txt',this.value)">${esc(s.txt)}</textarea></label>${
       nn
         ? ""
         : `<label>Raia / responsável${laneIn(i, s.resp)}</label><label style="font-weight:400">Sistema / base de dados (opcional)<input value="${esc(s.sist || "")}" placeholder="Ex.: SoulMV" oninput="setE(${i},'sist',this.value)"></label><label style="font-weight:400">Documento relacionado (opcional)<input value="${esc(s.docRef || "")}" placeholder="Ex.: ROT – Corrigir Lançamentos" oninput="setE(${i},'docRef',this.value)"></label>${spBlock(i, s)}<div class="rw" style="flex-wrap:wrap">${[
@@ -2462,6 +2557,7 @@ function delF(i) {
 function setK(i, k, v) {
   P().kpi[i][k] = v;
   chg();
+  syncParetoIndicators();
 }
 function addK() {
   P().kpi.push({
@@ -2475,11 +2571,13 @@ function addK() {
   });
   upd();
   pane();
+  syncParetoIndicators();
 }
 function delK(i) {
   P().kpi.splice(i, 1);
   upd();
   pane();
+  syncParetoIndicators();
 }
 function setH(i, k, v) {
   P().hist[i][k] = v;
@@ -3533,7 +3631,9 @@ function setVsmU(v) {
 }
 function vsmT() {
   const p = P(),
-    f = flow().filter((s) => !["term", "conn", "nota"].includes(s.t)),
+    f = flow().filter((s) =>
+      s.t === "term" ? s.vsmInclude === true : !["conn", "nota"].includes(s.t),
+    ),
     u = p.info.vsmU || "min",
     e = !ro(),
     UN = { min: "min", h: "h", d: "dias" },
@@ -3704,6 +3804,7 @@ function setPd(R) {
   }
   S.pd = { cols, rows };
   S.pc = { cat, val: "", fc: "", fv: "", top: 10 };
+  S.pdSource = "manual";
   renderPareto();
   msg(rows.length.toLocaleString("pt-BR") + " linhas carregadas.");
 }
@@ -3869,12 +3970,48 @@ function parCopy() {
     msg("Não foi possível copiar.");
   }
 }
+function paretoMetaNumber(meta) {
+  const match = String(meta || "").match(/\d+(?:[,.]\d+)?/);
+  if (!match) return 1;
+  const n = Number(match[0].replace(",", "."));
+  return isFinite(n) ? n : 1;
+}
+function syncParetoIndicators(render = true) {
+  if (S.pdSource === "manual") return;
+  const indicators = (P().kpi || []).filter(
+    (k) => fl(k.nome) && fl(k.meta),
+  );
+  if (!indicators.length) {
+    S.pd = null;
+    S.pc = { cat: 0, val: "", fc: "", fv: "", top: 10 };
+    S.pdSource = "indicadores";
+    if (render) renderPareto();
+    return;
+  }
+  S.pd = {
+    cols: ["Indicador", "Tipo", "Frequência", "Meta", "Valor da meta"],
+    rows: indicators.map((k) => [
+      fl(k.nome),
+      fl(k.tipo),
+      fl(k.freq),
+      fl(k.meta),
+      paretoMetaNumber(k.meta),
+    ]),
+  };
+  S.pc = { cat: 0, val: "4", fc: "", fv: "", top: 10 };
+  S.pdSource = "indicadores";
+  if (render) renderPareto();
+}
 function paretoT() {
+  if (S.pdSource !== "manual") syncParetoIndicators(false);
   const d = S.pd,
     c = S.pc || (S.pc = { cat: 0, val: "", fc: "", fv: "", top: 10 }),
     sel = (k, v, opts, fn) =>
       `<select onchange="${fn}">${opts.map(([val, l]) => `<option value="${esc(val)}"${String(val) === String(v) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-  let L = `<div class="bx"><h4>1. Dados</h4><p class="h">Carregue um CSV ou Excel, ou cole as linhas copiadas do Excel (com cabeçalho). Os dados ficam salvos neste processo (até 3.000 linhas). Prefira uma base agregada e sem nomes de pessoas (LGPD).</p><label style="font-weight:400">Arquivo (.csv, .txt, .xlsx)<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" onchange="parFile(this.files[0]);this.value=''"></label><label style="font-weight:400">ou cole aqui<textarea id="parT" rows="3"></textarea></label><button class="l" onclick="parPaste()">Usar texto colado</button>${
+  let L =
+    S.pdSource === "indicadores"
+      ? `<div class="bx"><h4>1. Dados dos indicadores</h4><p class="h">Este Pareto é preenchido automaticamente pelos indicadores cadastrados neste processo. Basta informar nome e meta na aba Indicadores.</p></div>`
+      : `<div class="bx"><h4>1. Dados</h4><p class="h">Carregue um CSV ou Excel, ou cole as linhas copiadas do Excel (com cabeçalho). Os dados ficam salvos neste processo (até 3.000 linhas). Prefira uma base agregada e sem nomes de pessoas (LGPD).</p><label style="font-weight:400">Arquivo (.csv, .txt, .xlsx)<input type="file" accept=".csv,.txt,.tsv,.xlsx,.xls" onchange="parFile(this.files[0]);this.value=''"></label><label style="font-weight:400">ou cole aqui<textarea id="parT" rows="3"></textarea></label><button class="l" onclick="parPaste()">Usar texto colado</button>${
     S.pdSheets && S.pdSheets.length > 1
       ? `<label>Aba do Excel${sel(
           "sh",
@@ -3900,7 +4037,9 @@ function paretoT() {
     )}</label></div>`;
   }
   let R =
-    '<p class="h" style="padding:14px">Carregue ou cole os dados para gerar o Pareto.</p>';
+    S.pdSource === "indicadores"
+      ? '<p class="h" style="padding:14px">Cadastre pelo menos um indicador com nome e meta para gerar o Pareto automaticamente.</p>'
+      : '<p class="h" style="padding:14px">Carregue ou cole os dados para gerar o Pareto.</p>';
   if (d) {
     const r = parCalc(),
       va = r.out.filter((x) => x.A && !/^Outros/.test(x.k)).length;
@@ -5017,9 +5156,10 @@ extrasSvg = function (N, ori) {
   let o = "";
   N.forEach((n) => {
     const s = n.s,
-      sis = fl(s.sist).slice(0, 30),
-      dr = fl(s.docRef).slice(0, 30);
-    if (!sis && !dr) return;
+      sis = fl(s.sist || (s.t === "sis" ? s.legTxt : "")).slice(0, 30),
+      dr = fl(s.docRef).slice(0, 30),
+      attached = Array.isArray(s.attached) ? s.attached : [];
+    if (!sis && !dr && !attached.length) return;
     const cl = `onclick="editNode('${s.id}')"`,
       dw = Math.round(n.w * 0.4),
       dh = 44,
@@ -5030,7 +5170,7 @@ extrasSvg = function (N, ori) {
     let xs, ys, xd, yd;
     if (ori === "l") {
       ys = yd = n.y + n.h + 6;
-      xs = n.cx - n.w / 2;
+      xs = n.cx - dw / 2;
       xd = sis ? xs + dw + 6 : n.cx - rw / 2;
     } else {
       xs = xd = n.x + n.w + 8;
@@ -5038,13 +5178,43 @@ extrasSvg = function (N, ori) {
       yd = n.cy + 2;
     }
     if (sis) {
+      const off = s.extraPos && typeof s.extraPos === "object" ? s.extraPos : {};
+      xs += Number(off.x) || 0;
+      ys += Number(off.y) || 0;
       const L = wrap(sis, Math.max(8, Math.floor((dw - 8) / 4.6))).slice(0, 3);
-      o += `<g class="nd" ${cl} fill="#E8F4FB" stroke="#0077C8" stroke-width="1.2">${shp("db", xs, ys, dw, dh)}${tt(L, xs, ys + dh / 2 + 4 - (L.length - 1) * 5, dw)}</g>`;
+      o += `<g class="nd piq-extra-movable" data-extra-sis="${esc(s.id)}" data-extra-ori="${ori}" data-extra-node-x="${n.x}" data-extra-node-y="${n.y}" data-extra-node-w="${n.w}" data-extra-node-h="${n.h}" data-extra-node-cx="${n.cx}" data-extra-node-cy="${n.cy}" data-extra-base-x="${xs - (Number(off.x) || 0)}" data-extra-base-y="${ys - (Number(off.y) || 0)}" ${cl} fill="#E8F4FB" stroke="#0077C8" stroke-width="1.2" style="cursor:move">${shp("db", xs, ys, dw, dh)}${tt(L, xs, ys + 29 - (L.length - 1) * 5, dw)}</g>`;
     }
     if (dr) {
       const L = wrap(dr, Math.max(8, Math.floor((rw - 10) / 4.6))).slice(0, 3);
       o += `<g class="nd" ${cl} fill="#F4DA40" stroke="#5B6770" stroke-width="1">${shp("doc", xd, yd, rw, rh)}${tt(L, xd, yd + rh / 2 + 1 - (L.length - 1) * 5, rw)}</g>`;
     }
+    const aw = 52,
+      ah = 34;
+    attached.forEach((item, j) => {
+      if (!FLOW_ATTACHED_TYPES.includes(item.t)) return;
+      const itemOff =
+        item.pos && typeof item.pos === "object" ? item.pos : { x: 0, y: 0 };
+      const ax =
+          ori === "l"
+            ? n.cx - aw / 2 + (j - (attached.length - 1) / 2) * (aw + 6)
+            : n.x + n.w + 8,
+        ay =
+          ori === "l"
+            ? n.y + n.h + (sis || dr ? 56 : 6)
+            : n.cy - (attached.length * (ah + 6)) / 2 + j * (ah + 6);
+      const px = ax + (Number(itemOff.x) || 0);
+      const py = ay + (Number(itemOff.y) || 0);
+      const label = fl(item.txt) || TN(item.t);
+      const fill =
+        item.t === "doc" || item.t === "docs"
+          ? "#F4DA40"
+          : item.t === "sis"
+            ? "#E8F4FB"
+            : "#fff";
+      const stroke = item.t === "doc" || item.t === "docs" ? "#5B6770" : "#0077C8";
+      const L = wrap(label, 9).slice(0, 2);
+      o += `<g class="nd piq-attached-movable" data-piq-attached="1" data-piq-parent="${esc(s.id)}" data-piq-item="${esc(item.id)}" ${cl} fill="${fill}" stroke="${stroke}" stroke-width="1.1" style="cursor:move">${shp(item.t, px, py, aw, ah)}${tt(L, px, py + ah / 2 + 3 - (L.length - 1) * 5, aw)}</g>`;
+    });
   });
   return o;
 };
@@ -5052,28 +5222,48 @@ extrasSvg = function (N, ori) {
 /* legenda: lista vertical ou colunas */
 function legUsed() {
   const p = P(),
-    used = [...new Set(flow().map((step) => step.t))];
+    used = flow()
+      .map((step) => step.t)
+      .filter((type) => T.some(([t]) => t === type));
+  p.steps.forEach((step) => {
+    (Array.isArray(step.attached) ? step.attached : []).forEach((item) => {
+      if (T.some(([type]) => type === item.t)) used.push(item.t);
+    });
+  });
   if (p.steps.some((step) => step.t === "nota")) used.push("nota");
-  if (p.steps.some((step) => fl(step.docRef))) used.push("xdoc");
-  if (p.steps.some((step) => fl(step.sist))) used.push("xsis");
-  return used;
+  if (p.steps.some((step) => fl(step.docRef)) && !used.includes("doc"))
+    used.push("xdoc");
+  if (p.steps.some((step) => fl(step.sist)) && !used.includes("sis"))
+    used.push("xsis");
+  return [...new Set(used)];
 }
 const lgPer = (W) =>
-  P().info.lgMode === "v" ? 1 : Math.max(1, Math.floor((W - 24) / 175));
+  P().info.lgMode === "v" ? 1 : Math.max(1, Math.floor((W - 24) / 220));
 lgH = function (W) {
   const n = legUsed().length;
-  return n ? 30 + Math.ceil(n / lgPer(W)) * 26 : 0;
+  return n ? 40 + Math.ceil(n / lgPer(W)) * 38 : 0;
 };
 legSvg = function (W, y0) {
   const u = legUsed(),
     per = lgPer(W);
-  let o = `<g><rect x="8" y="${y0 + 2}" width="${W - 16}" height="${lgH(W) - 8}" rx="6" fill="#fff" fill-opacity=".92" stroke="#A2AAAD"/><text x="16" y="${y0 + 18}" stroke="none" style="fill:#004F71;font-size:10px;font-weight:700">Legenda do diagrama</text>`;
+  let o = `<g><rect x="8" y="${y0 + 2}" width="${W - 16}" height="${lgH(W) - 8}" rx="6" fill="#fff" fill-opacity=".96" stroke="#A2AAAD"/><text x="16" y="${y0 + 18}" stroke="none" style="fill:#004F71;font-size:11px;font-weight:700">Legenda do diagrama</text>`;
   u.forEach((t, k) => {
-    const x = 16 + (k % per) * 175,
-      y = y0 + 26 + Math.floor(k / per) * 26,
-      fc = t === "term" ? "#0077C8" : t === "xdoc" ? "#F4DA40" : "#E8F4FB",
-      tp = t === "xdoc" ? "doc" : t === "xsis" ? "db" : t;
-    o += `<g fill="${fc}" stroke="${t === "xdoc" ? "#5B6770" : "#0077C8"}" stroke-width="1">${shp(tp, x, y, 30, 18)}</g><text x="${x + 38}" y="${y + 13}" stroke="none" style="fill:#3F4A52;font-size:9.5px">${esc(t === "xdoc" ? "Documento relacionado" : t === "xsis" ? "Sistema / base de dados" : TN(t))}</text>`;
+    const x = 16 + (k % per) * 220,
+      y = y0 + 32 + Math.floor(k / per) * 38,
+      fc =
+        t === "term"
+          ? "#0077C8"
+          : t === "xdoc" || t === "doc" || t === "docs"
+            ? "#F4DA40"
+            : t === "sis"
+              ? "#E8F4FB"
+              : t === "db" || t === "sub"
+                ? "#E8F4FB"
+                : "#fff",
+      tp = t === "xdoc" ? "doc" : t === "xsis" ? "sis" : t,
+      name = t === "xdoc" ? "Documento relacionado" : t === "xsis" ? "Sistema / Aplicação" : TN(t),
+      lines = wrap(name, 21);
+    o += `<g fill="${fc}" stroke="${t === "xdoc" || t === "doc" || t === "docs" ? "#5B6770" : "#0077C8"}" stroke-width="1">${shp(tp, x, y, 34, 22)}</g><text x="${x + 43}" y="${y + 8}" stroke="none" style="fill:#3F4A52;font-size:9.2px;font-weight:600">${lines.slice(0, 2).map((line, i) => `<tspan x="${x + 43}" dy="${i ? 11 : 0}">${esc(line)}</tspan>`).join("")}</text>`;
   });
   return o + "</g>";
 };
@@ -5834,14 +6024,157 @@ document.addEventListener("click", (e) => {
   if (!g || S.mod !== "mapa") return;
   const sv = g.ownerSVGElement;
   if (sv && sv.dataset.drag) return;
+  if (window._piqExtraDragged && Date.now() - window._piqExtraDragged < 500) return;
+  if (window._piqAttachedDragged && Date.now() - window._piqAttachedDragged < 500) return;
   const m = /editNode\('([^']+)'\)/.exec(g.getAttribute("onclick") || "");
   if (!m) return;
   setTimeout(() => {
     if ($("md2").style.display !== "flex") editNode(m[1]);
   }, 0);
 });
+window._piqAttachedDrag = null;
+document.addEventListener("pointerdown", (e) => {
+  const group = e.target.closest && e.target.closest("[data-piq-attached]");
+  if (!group || S.mod !== "mapa") return;
+  const svg = group.ownerSVGElement;
+  if (!svg) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const p = svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const parent = P().steps.find((s) => s.id === group.dataset.piqParent);
+  const item = parent?.attached?.find((a) => a.id === group.dataset.piqItem);
+  const off = item?.pos && typeof item.pos === "object" ? item.pos : { x: 0, y: 0 };
+  window._piqAttachedDrag = {
+    pointerId: e.pointerId,
+    svg,
+    group,
+    parent,
+    item,
+    start: { x: q.x, y: q.y },
+    off: { x: Number(off.x) || 0, y: Number(off.y) || 0 },
+  };
+  svg.dataset.drag = "1";
+});
+document.addEventListener("pointermove", (e) => {
+  const d = window._piqAttachedDrag;
+  if (!d || d.pointerId !== e.pointerId) return;
+  const p = d.svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform(d.svg.getScreenCTM().inverse());
+  d.group.setAttribute(
+    "transform",
+    `translate(${q.x - d.start.x} ${q.y - d.start.y})`,
+  );
+});
+document.addEventListener("pointerup", (e) => {
+  const d = window._piqAttachedDrag;
+  if (!d || d.pointerId !== e.pointerId) return;
+  const p = d.svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform(d.svg.getScreenCTM().inverse());
+  if (d.item) {
+    d.item.pos = {
+      x: d.off.x + q.x - d.start.x,
+      y: d.off.y + q.y - d.start.y,
+    };
+  }
+  window._piqAttachedDragged = Date.now();
+  delete d.svg.dataset.drag;
+  window._piqAttachedDrag = null;
+  save();
+  rt();
+});
 document.addEventListener("pointercancel", () => {
-  DG = null;
+  const d = window._piqAttachedDrag;
+  if (d?.svg) delete d.svg.dataset.drag;
+  window._piqAttachedDrag = null;
+});
+window._piqExtraDrag = null;
+document.addEventListener("pointerdown", (e) => {
+  const group = e.target.closest && e.target.closest("[data-extra-sis]");
+  if (!group || S.mod !== "mapa") return;
+  const svg = group.ownerSVGElement;
+  if (!svg) return;
+  e.preventDefault();
+  const p = svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const id = group.dataset.extraSis;
+  const step = P().steps.find((s) => s.id === id);
+  const off = step && step.extraPos ? step.extraPos : { x: 0, y: 0 };
+  window._piqExtraDrag = {
+    pointerId: e.pointerId,
+    svg,
+    group,
+    id,
+    start: { x: q.x, y: q.y },
+    off: { x: Number(off.x) || 0, y: Number(off.y) || 0 },
+  };
+  svg.dataset.drag = "1";
+  [...svg.querySelectorAll("[data-extra-link]")].forEach((line) => {
+    if (line.dataset.extraLink === id) {
+      line.setAttribute("visibility", "hidden");
+      line.style.display = "none";
+      line.setAttribute("pointer-events", "none");
+    }
+  });
+});
+document.addEventListener("pointermove", (e) => {
+  const d = window._piqExtraDrag;
+  if (!d || d.pointerId !== e.pointerId) return;
+  [...d.svg.querySelectorAll("[data-extra-link]")].forEach((line) => {
+    if (line.dataset.extraLink === d.id) {
+      line.setAttribute("visibility", "hidden");
+      line.style.display = "none";
+    }
+  });
+  const p = d.svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform(d.svg.getScreenCTM().inverse());
+  const dx = q.x - d.start.x;
+  const dy = q.y - d.start.y;
+  d.group.setAttribute("transform", `translate(${dx} ${dy})`);
+});
+document.addEventListener("pointerup", (e) => {
+  const d = window._piqExtraDrag;
+  if (!d || d.pointerId !== e.pointerId) return;
+  const p = d.svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const q = p.matrixTransform(d.svg.getScreenCTM().inverse());
+  const step = P().steps.find((s) => s.id === d.id);
+  if (step) {
+    step.extraPos = {
+      x: d.off.x + q.x - d.start.x,
+      y: d.off.y + q.y - d.start.y,
+    };
+  }
+  window._piqExtraDragged = Date.now();
+  delete d.svg.dataset.drag;
+  window._piqExtraDrag = null;
+  save();
+  rt();
+});
+document.addEventListener("pointercancel", () => {
+  const d = window._piqExtraDrag;
+  if (d) {
+    [...d.svg.querySelectorAll("[data-extra-link]")].forEach((line) => {
+      if (line.dataset.extraLink === d.id) {
+        line.removeAttribute("visibility");
+        line.style.display = "";
+        line.removeAttribute("pointer-events");
+      }
+    });
+  }
+  if (d && d.svg) delete d.svg.dataset.drag;
+  window._piqExtraDrag = null;
 });
 
 /* 9. SIPOC unificado: etapa (S, I, P, O, C) + itens avulsos */
@@ -7520,3 +7853,68 @@ if (pqMapMain) pqMapControlsObserver.observe(pqMapMain, { childList: true, subtr
 // Re-render after installing the shared document controls so they are present
 // even when Mapeamento de Processos is the first screen opened.
 route();
+
+/* ===== Clerk authentication ===== */
+const PIQ_CLERK_AFTER_LOGIN_URL = "https://ellenfgomes.github.io/Piq/";
+
+async function piqInitClerk() {
+  const sideAuth = $("clerkSideAuth");
+  const loginUrl = new URL("login.html", window.location.href).href;
+  if (!sideAuth) return;
+
+  if (!window.Clerk) {
+    window.location.replace(loginUrl);
+    return;
+  }
+
+  try {
+    await window.Clerk.load();
+    window.Clerk.addListener((resources) => {
+      if (!resources.user) {
+        const loginUrl = new URL("login.html", window.location.href).href;
+        if (!window.location.pathname.endsWith("/login.html"))
+          window.location.replace(loginUrl);
+      }
+    });
+  } catch (error) {
+    console.error("Clerk load failed", error);
+    window.location.replace(loginUrl);
+    return;
+  }
+
+  if (!window.Clerk.user) {
+    window.location.replace(loginUrl);
+    return;
+  }
+
+  document.body.classList.remove("piq-auth-check");
+  const user = window.Clerk.user;
+  const clerkName =
+    (user.fullName || [user.firstName, user.lastName].filter(Boolean).join(" ") || user.primaryEmailAddress?.emailAddress || "")
+      .trim();
+  if (clerkName) UNM = clerkName.slice(0, 80);
+
+  const role = String(
+    user.publicMetadata?.role || user.unsafeMetadata?.role || "",
+  ).toLowerCase();
+  if (PFV.includes(role)) PFL = role;
+
+  if (sideAuth) {
+    sideAuth.innerHTML = "";
+    if (typeof window.Clerk.mountUserButton === "function") {
+      window.Clerk.mountUserButton(sideAuth, {
+        afterSignOutUrl: new URL("login.html", window.location.href).href,
+      });
+    } else {
+      sideAuth.dataset.clerkUiUnavailable = "true";
+      console.error(
+        "Clerk UserButton não pôde ser montado: os componentes de UI não foram carregados nesta origem.",
+      );
+    }
+  }
+  tabs();
+  rt();
+  upd();
+}
+
+piqInitClerk();

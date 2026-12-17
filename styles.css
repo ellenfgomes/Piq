@@ -28,6 +28,14 @@ html {
 * {
   box-sizing: border-box;
 }
+body.piq-auth-check .skip-link,
+body.piq-auth-check .cv-top,
+body.piq-auth-check .cv-body,
+body.piq-auth-check #md,
+body.piq-auth-check #md2,
+body.piq-auth-check .message-area {
+  visibility: hidden;
+}
 body {
   margin: 0;
   min-height: 100vh;
@@ -316,6 +324,54 @@ b {
 }
 .cv-top img.ce {
   height: 36px;
+}
+.clerk-side-auth {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 40px;
+  margin-top: 2px;
+  padding: 0 8px;
+  position: relative;
+  z-index: 40;
+}
+.clerk-side-auth .cl-userButtonTrigger {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.clerk-side-auth .cl-userButtonTrigger {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.clerk-side-auth .cl-userButtonBox {
+  justify-content: flex-start;
+  width: 40px;
+}
+.cv-side.is-collapsed .clerk-side-auth {
+  width: 100%;
+  justify-content: center;
+  padding: 0;
+}
+.cv-side.is-collapsed .clerk-side-auth .cl-userButtonBox {
+  justify-content: center;
+}
+.cv-side.is-collapsed .clerk-side-auth .cl-userButtonTrigger {
+  margin: 0 auto;
 }
 .cv-crumb {
   position: absolute;
@@ -1572,6 +1628,42 @@ button:disabled {
   border: 1.5px solid var(--vd);
   background: rgba(20, 141, 145, 0.045);
   box-shadow: 0 0 0 4px rgba(20, 141, 145, 0.08);
+}
+.piq-flow-value-fields {
+  padding: 10px 12px;
+  gap: 6px;
+}
+.piq-flow-value-fields h4 {
+  margin: 0;
+  color: var(--az);
+  font-size: 12px;
+}
+.piq-flow-value-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.piq-flow-value-grid label {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .piq-flow-value-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* As listas suspensas das etapas não exibem a seta nativa permanente. */
+#pn .et select,
+#md2 .mc select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: none;
+  padding-right: 11px;
+}
+#pn .et select::-ms-expand,
+#md2 .mc select::-ms-expand {
+  display: none;
 }
 .rp {
   list-style: none;

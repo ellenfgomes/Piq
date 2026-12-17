@@ -11,7 +11,7 @@
     <title>PIQ - Plataforma Integrada da Qualidade</title>
     <link rel="stylesheet" href="styles.css?v=20261216-19" />
   </head>
-  <body>
+  <body class="piq-auth-check">
     <a class="skip-link" href="#main">Pular para o conteúdo</a>
     <header class="cv-top">
       <img
@@ -39,6 +39,7 @@
           <span class="side-toggle-icon" aria-hidden="true">«</span>
           <span class="side-toggle-label">Expandir menu</span>
         </button>
+        <div id="clerkSideAuth" class="clerk-side-auth" aria-label="Conta do usuário"></div>
       </nav>
       <main class="cv-main" id="main" tabindex="-1"></main>
     </div>
@@ -48,6 +49,12 @@
       <div id="msg" role="status" aria-live="polite"></div>
     </div>
 
-    <script src="app.js?v=20261216-70"></script>
+    <script
+      crossorigin="anonymous"
+      data-clerk-publishable-key="pk_test_ZW5nYWdpbmctcHVnLTYwMi5jbGVyay5hY2NvdW50cy5kZXYk"
+      src="https://engaging-pug-602.clerk.accounts.dev/npm/@clerk/clerk-js@6.50.5/dist/clerk.browser.min.js"
+      type="text/javascript"
+    ></script>
+    <script src="app.js?v=20261217-clerk"></script>
   </body>
 </html>

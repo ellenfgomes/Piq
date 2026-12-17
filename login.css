@@ -1,0 +1,148 @@
+:root {
+  color-scheme: light;
+  font-family:
+    Inter, "Segoe UI", Arial, sans-serif;
+  background: #eef5f6;
+  color: #203746;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(98, 183, 197, 0.24), transparent 34%),
+    linear-gradient(135deg, #eef7f8 0%, #f7f9fa 58%, #fff 100%);
+}
+
+.login-shell {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+}
+
+.login-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 42px 38px;
+  color: #fff;
+  background: linear-gradient(155deg, #004f71 0%, #287887 72%, #62b7c5 100%);
+}
+
+.login-logo {
+  width: fit-content;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #004f71;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.login-kicker {
+  display: block;
+  margin-bottom: 8px;
+  color: #d9f3f6;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.login-intro h1 {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 52px;
+  line-height: 1;
+}
+
+.login-intro p {
+  max-width: 280px;
+  margin: 0;
+  color: #edf7f8;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.login-card {
+  min-width: 0;
+  max-height: 96vh;
+  overflow: auto;
+  padding: 34px 38px 26px;
+}
+
+.login-heading h2 {
+  margin: 0 0 6px;
+  color: #203746;
+  font-size: 26px;
+}
+
+.login-heading p {
+  margin: 0 0 22px;
+  color: #6c7d87;
+  font-size: 13px;
+}
+
+.login-clerk-host {
+  min-height: 390px;
+}
+.login-clerk-host {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+}
+
+.login-loading {
+  display: grid;
+  min-height: 390px;
+  place-items: center;
+  color: #6c7d87;
+  font-size: 13px;
+}
+
+.login-error {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff1f3;
+  color: #9d2140;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    margin: 16px auto;
+  }
+
+  .login-intro {
+    min-height: 190px;
+    gap: 18px;
+    padding: 26px;
+  }
+
+  .login-intro h1 {
+    font-size: 38px;
+  }
+
+  .login-intro p {
+    max-width: none;
+  }
+
+  .login-card {
+    max-height: none;
+    padding: 28px 22px 20px;
+  }
+}
