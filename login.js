@@ -10,11 +10,27 @@
     error.hidden = false;
   }
 
+  function showHostedLogin(message) {
+    if (host) {
+      host.innerHTML =
+        `<p style="text-align:center;color:#6c7d87;font-size:13px">${message || "Use o login seguro do Clerk para continuar."}</p>`;
+    }
+    if (hostedButton) hostedButton.hidden = false;
+  }
+
+  if (hostedButton) {
+    hostedButton.hidden = false;
+    hostedButton.onclick = () => {
+      if (window.Clerk?.redirectToSignIn)
+        window.Clerk.redirectToSignIn({ redirectUrl: APP_URL });
+      else showError("O Clerk não foi carregado. Atualize a página.");
+    };
+  }
+
   async function init() {
     if (!window.Clerk) {
-      showError(
-        "Não foi possível carregar a autenticação atualizada. Atualize a página, aguarde o carregamento do script e tente novamente.",
-      );
+      showHostedLogin("Não foi possível carregar o login embutido.");
+      showError("O SDK do Clerk não foi carregado.");
       return;
     }
 
@@ -30,24 +46,31 @@
 
       if (typeof window.Clerk.mountSignIn === "function") {
         host.innerHTML = "";
-        window.Clerk.mountSignIn(host, {
-          routing: "hash",
-          signInFallbackRedirectUrl: APP_URL,
-          signInForceRedirectUrl: APP_URL,
-          signUpFallbackRedirectUrl: APP_URL,
-          signUpForceRedirectUrl: APP_URL,
-        });
-      } else {
-        host.innerHTML =
-          '<p style="text-align:center;color:#6c7d87;font-size:13px">Os componentes visuais do Clerk não estão disponíveis nesta origem.</p>';
-        if (hostedButton) {
-          hostedButton.hidden = false;
-          hostedButton.onclick = () =>
-            window.Clerk.redirectToSignIn({ redirectUrl: APP_URL });
+        try {
+          window.Clerk.mountSignIn(host, {
+            routing: "hash",
+            signInFallbackRedirectUrl: APP_URL,
+            signInForceRedirectUrl: APP_URL,
+            signUpFallbackRedirectUrl: APP_URL,
+            signUpForceRedirectUrl: APP_URL,
+          });
+          if (hostedButton) hostedButton.hidden = true;
+        } catch (mountError) {
+          console.error("Clerk mountSignIn failed", mountError);
+          showHostedLogin(
+            "Os componentes visuais do Clerk não estão disponíveis nesta origem.",
+          );
         }
+      } else {
+        showHostedLogin(
+          "Os componentes visuais do Clerk não estão disponíveis nesta origem.",
+        );
       }
     } catch (e) {
       console.error("Clerk login failed", e);
+      showHostedLogin(
+        "Não foi possível iniciar o login embutido. Use o login seguro do Clerk.",
+      );
       showError(
         "Não foi possível iniciar o login. Confira o domínio autorizado no Clerk e tente novamente.",
       );
