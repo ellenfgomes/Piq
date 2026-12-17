@@ -8,11 +8,28 @@
     <link rel="stylesheet" href="login.css" />
   </head>
   <body>
-    <main class="login-shell" aria-busy="true">
-      <div id="clerkSignIn" class="login-clerk-host">
-        <div class="login-loading">Abrindo o login do Clerk…</div>
-      </div>
-      <div id="loginError" class="login-error" role="alert" hidden></div>
+    <main class="login-shell">
+      <section class="login-intro" aria-label="Sobre o PIQ">
+        <div class="login-logo" aria-label="HCFMUSP">HCFMUSP</div>
+        <div>
+          <span class="login-kicker">Plataforma Integrada da Qualidade</span>
+          <h1>PIQ</h1>
+          <p>Mapeie processos, etapas e responsabilidades em um só lugar.</p>
+        </div>
+      </section>
+      <section class="login-card" aria-labelledby="login-title">
+        <header class="login-heading">
+          <h2 id="login-title">Bem-vindo(a)</h2>
+          <p>Entre com sua conta autorizada para continuar.</p>
+        </header>
+        <div id="clerkSignIn" class="login-clerk-host">
+          <div class="login-loading">Carregando login…</div>
+        </div>
+        <button id="clerkHostedSignIn" class="login-hosted-button" type="button" hidden>
+          Abrir login seguro do Clerk
+        </button>
+        <div id="loginError" class="login-error" role="alert" hidden></div>
+      </section>
     </main>
 
     <script

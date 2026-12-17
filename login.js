@@ -2,6 +2,7 @@
   const APP_URL = new URL("./", window.location.href).href;
   const host = document.getElementById("clerkSignIn");
   const error = document.getElementById("loginError");
+  const hostedButton = document.getElementById("clerkHostedSignIn");
 
   function showError(message) {
     if (!error) return;
@@ -27,14 +28,24 @@
         return;
       }
 
-      host.innerHTML =
-        '<button id="clerkHostedSignIn" type="button" style="width:100%;min-height:44px;border:0;border-radius:8px;background:#287887;color:#fff;font-weight:700;cursor:pointer">Continuar para entrar</button>';
-      document
-        .getElementById("clerkHostedSignIn")
-        .addEventListener("click", () =>
-          window.Clerk.redirectToSignIn({ redirectUrl: APP_URL }),
-        );
-      window.Clerk.redirectToSignIn({ redirectUrl: APP_URL });
+      if (typeof window.Clerk.mountSignIn === "function") {
+        host.innerHTML = "";
+        window.Clerk.mountSignIn(host, {
+          routing: "hash",
+          signInFallbackRedirectUrl: APP_URL,
+          signInForceRedirectUrl: APP_URL,
+          signUpFallbackRedirectUrl: APP_URL,
+          signUpForceRedirectUrl: APP_URL,
+        });
+      } else {
+        host.innerHTML =
+          '<p style="text-align:center;color:#6c7d87;font-size:13px">Os componentes visuais do Clerk não estão disponíveis nesta origem.</p>';
+        if (hostedButton) {
+          hostedButton.hidden = false;
+          hostedButton.onclick = () =>
+            window.Clerk.redirectToSignIn({ redirectUrl: APP_URL });
+        }
+      }
     } catch (e) {
       console.error("Clerk login failed", e);
       showError(
