@@ -3,25 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#004f71" />
+    <meta name="theme-color" content="#287887" />
     <title>Entrar · PIQ</title>
     <link rel="stylesheet" href="login.css" />
   </head>
   <body>
     <main class="login-shell">
-      <section class="login-intro" aria-label="Sobre o PIQ">
-        <div class="login-logo" aria-label="HCFMUSP">HCFMUSP</div>
-        <div>
-          <span class="login-kicker">Plataforma Integrada da Qualidade</span>
-          <h1>PIQ</h1>
-          <p>Mapeie processos, etapas e responsabilidades em um só lugar.</p>
-        </div>
-      </section>
       <section class="login-card" aria-labelledby="login-title">
+        <img
+          class="piq-logo"
+          src="piq-logo.png"
+          alt="PIQ - Plataforma Integrada da Qualidade"
+        />
+
         <header class="login-heading">
           <h2 id="login-title">Bem-vindo(a)</h2>
-          <p>Entre com sua conta autorizada para continuar.</p>
         </header>
+
         <div id="clerkSignIn" class="login-clerk-host">
           <div class="login-loading">Carregando login…</div>
         </div>
@@ -29,6 +27,7 @@
           Abrir login seguro do Clerk
         </button>
         <div id="loginError" class="login-error" role="alert" hidden></div>
+
       </section>
     </main>
 
